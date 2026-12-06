@@ -2,6 +2,10 @@
 
 Reusable, tenant-agnostic attributes and polymorphic values for Vendra applications.
 
+Own the concrete `Misaf\VendraAttribute\Support\EloquentAttributeResolver` adapter here and bind it to Support's `AttributeResolver` contract. Preserve configurable attribute/value models, column names, active filtering, ordering, and fallback behavior. Consumers depend on the shared contract rather than this adapter.
+
+The resolver applies `TenantAwareness::constrainToCurrentTenant()` even when a configured model has no tenant scope. With tenancy enabled, use the resolver-defined tenant column: a current tenant sees its own active attributes and a tenantless caller sees only platform rows. Unexpected failures are reported through Laravel before falling back; empty catalogs and missing tables remain quiet.
+
 ## Features
 
 - Reusable attribute definitions with optional units
@@ -15,7 +19,7 @@ Reusable, tenant-agnostic attributes and polymorphic values for Vendra applicati
 
 ## Requirements
 
-- PHP 8.3+
+- PHP 8.4+
 - Laravel 13
 - Filament 5
 - `misaf/vendra-support`
@@ -80,7 +84,7 @@ $weight = Attribute::query()->create([
     'name' => 'Weight',
     'description' => 'Shipping weight',
     'unit' => 'kg',
-    'status' => true,
+    'active' => true,
 ]);
 ```
 
@@ -116,7 +120,8 @@ Do not assign `tenant_id` manually.
 
 ## Filament
 
-Attribute definitions are managed in the `Attributes` cluster. By default, the plugin is registered on the `admin` panel.
+Attribute definitions are managed in the shared `Catalog` cluster. By default,
+the plugin is registered on the `admin` panel.
 
 Configure panels, the navigation group, and available units in `config/vendra-attribute.php` after publishing the configuration.
 
@@ -132,13 +137,15 @@ When tenancy is enabled, an optional tenant ID or slug may be supplied:
 php artisan vendra-attribute:seed tenant-slug
 ```
 
-## Testing and Analysis
+## Testing
+
+Run the package checks from the project root:
 
 ```bash
-composer test
-composer analyse
+php artisan test --compact --testsuite=vendra-attribute
+composer stan
 ```
 
 ## License
 
-MIT.
+MIT. See [LICENSE](LICENSE).

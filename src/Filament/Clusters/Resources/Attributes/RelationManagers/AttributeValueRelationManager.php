@@ -4,31 +4,45 @@ declare(strict_types=1);
 
 namespace Misaf\VendraAttribute\Filament\Clusters\Resources\Attributes\RelationManagers;
 
-use Filament\Actions\CreateAction;
+use BackedEnum;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Number;
+use Illuminate\Validation\Rules\Unique;
+use Misaf\VendraAttribute\Models\Attribute;
 use Misaf\VendraAttribute\Models\AttributeValue;
+use Misaf\VendraSupport\Tenancy\TenantAwareness;
 
 final class AttributeValueRelationManager extends RelationManager
 {
     protected static string $relationship = 'values';
 
+    protected static string|BackedEnum|null $icon = Heroicon::OutlinedListBullet;
+
+    protected static bool $isBadgeDeferred = true;
+
     protected static bool $isLazy = false;
 
     public static function getModelLabel(): string
     {
-        return trans_choice('vendra-attribute::navigation.attribute_value', 1);
+        return __('vendra-attribute::navigation.attribute_value');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('vendra-attribute::navigation.attribute_values');
     }
 
     public static function getTitle(Model $ownerRecord, string $pageClass): string
     {
-        return trans_choice('vendra-attribute::navigation.attribute_value', 1);
+        return __('vendra-attribute::navigation.attribute_values');
     }
 
     public function isReadOnly(): bool
@@ -38,10 +52,11 @@ final class AttributeValueRelationManager extends RelationManager
 
     public static function getBadge(Model $ownerRecord, string $pageClass): string
     {
-        /** @var Collection<int, AttributeValue> $values */
-        $values = $ownerRecord->getRelation('values') ?? collect();
+        if (! $ownerRecord instanceof Attribute) {
+            return (string) Number::format(0);
+        }
 
-        return (string) Number::format($values->count());
+        return (string) Number::format($ownerRecord->values()->count());
     }
 
     public function form(Schema $schema): Schema
@@ -49,9 +64,17 @@ final class AttributeValueRelationManager extends RelationManager
         return $schema
             ->components([
                 TextInput::make('value')
-                    ->label(trans_choice('vendra-attribute::attributes.value', 1))
+                    ->label(__('vendra-attribute::attributes.value'))
                     ->required()
-                    ->maxLength(255),
+                    ->maxLength(255)
+                    ->unique(
+                        ignoreRecord: true,
+                        modifyRuleUsing: fn (Unique $rule, AttributeValue $record): Unique => TenantAwareness::constrainUniqueRule($rule)
+                            ->where('attribute_id', $record->attribute_id)
+                            ->where('attributable_type', $record->attributable_type)
+                            ->where('attributable_id', $record->attributable_id)
+                            ->withoutTrashed(),
+                    ),
             ]);
     }
 
@@ -60,17 +83,19 @@ final class AttributeValueRelationManager extends RelationManager
         return $table
             ->columns([
                 TextColumn::make('value')
-                    ->label(trans_choice('vendra-attribute::attributes.value', 1))
+                    ->label(__('vendra-attribute::attributes.value'))
                     ->searchable()
                     ->sortable(),
 
                 TextColumn::make('position')
-                    ->label(trans_choice('vendra-attribute::attributes.position', 1))
+                    ->label(__('vendra-attribute::attributes.position'))
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
-            ->headerActions([
-                CreateAction::make(),
+            ->recordActions([
+                EditAction::make(),
+
+                DeleteAction::make(),
             ])
             ->defaultSort('position', 'desc')
             ->reorderable('position', direction: 'desc');
